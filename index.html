@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Happy Birthday Card 🎂</title>
+<meta name="description" content="既存のPDFバースデーカードを華やかに表示＆共有する1ページ" />
+<style>
+  :root {
+    --bg1: #fff7ed; /* orange-50 */
+    --bg2: #f0f9ff; /* sky-50 */
+    --ink: #0f172a; /* slate-900 */
+    --accent: #ef4444; /* red-500 */
+    --card: #ffffff;
+  }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, 'Noto Sans JP', Helvetica, Arial;
+    color: var(--ink);
+    background:
+      radial-gradient(1000px 700px at 10% 0%, var(--bg1), transparent 60%),
+      radial-gradient(1000px 700px at 100% 100%, var(--bg2), transparent 60%),
+      linear-gradient(180deg, #fff, #f8fafc);
+  }
+  .wrap { min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; }
+  header { padding: 16px 20px; display:flex; align-items:center; gap:12px; }
+  .badge {
+    background: linear-gradient(45deg, #fb7185, #a78bfa);
+    color: white; font-weight: 800; letter-spacing: .06em;
+    border-radius: 999px; padding: 8px 14px; box-shadow: 0 6px 16px rgba(0,0,0,.15);
+  }
+  h1 { margin: 0; font-size: clamp(20px, 4.5vw, 28px);}
+  .sub { opacity: .7; font-size: 13px }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto }
+  button, .ghost {
+    border: 0; border-radius: 12px; padding: 10px 14px; cursor:pointer; font-weight:700;
+  }
+  .primary { background: var(--accent); color: white; }
+  .ghost { background: #e2e8f0; }
+  .viewer { display:grid; place-items:center; padding: 0 16px 16px; }
+  .frame { width: min(960px, 96vw); height: min(80dvh, 900px); background: var(--card);
+            border-radius: 18px; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.12); }
+  .hint { text-align:center; font-size: 12px; opacity:.65; padding:10px 0; }
+  footer { padding: 10px 16px 24px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+  .note {font-size: 12px; opacity: .7; text-align:center; padding: 6px;}
+  @media print {
+    header, .controls, footer, #confetti { display: none !important; }
+    .frame { box-shadow: none; border-radius: 0; }
+    body { background: white; }
+  }
+</style>
+</head>
+<body>
+<canvas id="confetti" style="position:fixed; inset:0; pointer-events:none"></canvas>
+<div class="wrap">
+  <header>
+    <div class="badge" aria-hidden="true">HAPPY BIRTHDAY</div>
+    <div>
+      <h1><span id="to">えりちゃん</span> へ 🎉</h1>
+      <div class="sub"><span id="today"></span> from <strong id="from">だいき</strong></div>
+    </div>
+    <div class="controls">
+      <button class="ghost" id="confettiBtn">紙吹雪</button>
+      <button class="ghost" id="themeBtn">色替え</button>
+      <a class="ghost" id="pdfBtn" href="birthday-card.pdf" download>PDFをダウンロード</a>
+      <button class="primary" id="shareBtn">この内容でリンク作成</button>
+    </div>
+  </header>
+
+  <div class="viewer">
+    <div class="frame">
+      <object id="pdf" data="birthday-card.pdf#toolbar=0&navpanes=0&view=FitH"
+              type="application/pdf" width="100%" height="100%">
+        <iframe src="birthday-card.pdf" width="100%" height="100%" style="border:0;"></iframe>
+      </object>
+    </div>
+    <div class="hint">拡大はPDF内のコントロール、またはブラウザの拡大縮小を使ってください。</div>
+    <div class="note">※ ファイル名「birthday-card.pdf」は、元のPDFを読みやすい名前に複製して表示しています。</div>
+  </div>
+
+  <footer>
+    <div class="ghost note">URLパラメータで差し替え可：<code>?to=さやか&from=だいき&accent=%23ec4899</code></div>
+  </footer>
+</div>
+
+<script>
+  const $ = (s)=>document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  const setIf = (el, key, def='') => {
+    const v = params.get(key);
+    if (v) el.textContent = decodeURIComponent(v);
+    else if (def) el.textContent = def;
+  };
+
+  // date
+  const d = new Date();
+  $('#today').textContent = d.toLocaleDateString('ja-JP', { year:'numeric', month:'long', day:'numeric' });
+
+  // apply URL params
+  setIf($('#to'), 'to');
+  setIf($('#from'), 'from');
+  const accent = params.get('accent');
+  if (accent) document.documentElement.style.setProperty('--accent', accent);
+
+  // confetti
+  (function(){
+    const c = document.getElementById('confetti');
+    const ctx = c.getContext('2d');
+    let W,H,parts=[],playing=false;
+    const colors=['#f472b6','#60a5fa','#a78bfa','#34d399','#fbbf24','#ef4444'];
+    const R=(a,b)=>Math.random()*(b-a)+a;
+    const resize=()=>{ W=c.width=innerWidth; H=c.height=innerHeight; }; resize(); addEventListener('resize', resize);
+    const spawn=(n=220)=>{ for(let i=0;i<n;i++) parts.push({
+      x:R(0,W), y:R(-40,-H/2), vx:R(-1,1), vy:R(2,6), s:R(4,10), r:R(0,360), vr:R(-6,6), col: colors[(Math.random()*colors.length)|0]
+    }) };
+    const step=()=>{
+      ctx.clearRect(0,0,W,H);
+      parts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.vy+=0.05;
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r*Math.PI/180);
+        ctx.fillStyle=p.col; ctx.fillRect(-p.s/2,-p.s/2,p.s,p.s); ctx.restore();
+      });
+      parts = parts.filter(p=> p.y < H+40);
+      if(parts.length||playing) requestAnimationFrame(step); else c.style.display='none';
+    };
+    document.getElementById('confettiBtn').addEventListener('click', ()=>{
+      c.style.display='block'; playing=true; spawn(260); step(); setTimeout(()=>playing=false, 1800);
+    });
+  })();
+
+  // theme toggle
+  const themes = [
+    {bg1:'#fff7ed', bg2:'#f0f9ff', accent:'#ef4444'},
+    {bg1:'#fce7f3', bg2:'#e0f2fe', accent:'#ec4899'},
+    {bg1:'#ecfeff', bg2:'#f0fdf4', accent:'#10b981'},
+    {bg1:'#f5f3ff', bg2:'#eef2ff', accent:'#8b5cf6'},
+  ];
+  let ti=0;
+  document.getElementById('themeBtn').addEventListener('click', ()=>{
+    ti=(ti+1)%themes.length;
+    const t=themes[ti];
+    document.documentElement.style.setProperty('--bg1', t.bg1);
+    document.documentElement.style.setProperty('--bg2', t.bg2);
+    document.documentElement.style.setProperty('--accent', t.accent);
+  });
+
+  // share link generator
+  document.getElementById('shareBtn').addEventListener('click', ()=>{
+    const url = new URL(location.href);
+    const to = $('#to').textContent.trim();
+    const from = $('#from').textContent.trim();
+    url.searchParams.set('to', to);
+    url.searchParams.set('from', from);
+    const cs = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (cs) url.searchParams.set('accent', cs);
+    navigator.clipboard.writeText(url.toString()).then(()=> alert('この内容で共有リンクをコピーしました！'));
+  });
+
+  document.getElementById('pdfBtn').setAttribute('href', 'birthday-card.pdf');
+</script>
+</body>
+</html>
